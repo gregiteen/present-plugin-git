@@ -119,9 +119,14 @@ export async function checkRules(args, ctx) {
       const tipSet = new Set(tips || commits);
       for (const commit of commits) {
         checkIdentity(gitText(call.ctx, ['show', '-s', '--format=%an <%ae>%n%cn <%ce>', commit]));
-        for (const file of gitText(call.ctx, ['ls-tree', '-r', '--name-only', '-z', commit]).split('\0').filter(Boolean)) {
+        for (const file of gitText(call.ctx, ['diff-tree', '--root', '--no-commit-id', '-r', '--name-only', '--diff-filter=ACMRT', '-z', commit]).split('\0').filter(Boolean)) {
           paths.add(file);
-          if (tipSet.has(commit)) workflowPaths.add(file);
+        }
+        if (tipSet.has(commit)) {
+          for (const file of gitText(call.ctx, ['ls-tree', '-r', '--name-only', '-z', commit]).split('\0').filter(Boolean)) {
+            paths.add(file);
+            workflowPaths.add(file);
+          }
         }
       }
       // A tip the remote already has sends no commits but still moves a ref.

@@ -120,6 +120,34 @@ describe('repository rules', () => {
     f.write('docs/projects/P_AUDIT.md', '# audit'); f.g('add', 'docs');
     expect(await checkRules(['commit', '-m', 'plan'], f.ctx)).toBeUndefined();
   });
+  it('allows removing pre-existing docs/projects from a public repository while blocking additions or retained tips', async () => {
+    f.g('init', '--bare', 'remote.git');
+    f.g('remote', 'add', 'origin', './remote.git');
+    const branch = f.g('rev-parse', '--abbrev-ref', 'HEAD').trim();
+    mkdirSync(path.join(f.cwd, 'docs', 'projects'), { recursive: true });
+    f.write('docs/projects/old.md', 'legacy'); f.g('add', 'docs'); f.g('commit', '-qm', 'legacy docs');
+    f.g('push', '-q', '-u', 'origin', 'HEAD');
+    // Code commit on top of legacy docs; tip still retains docs/projects/.
+    f.write('app.js', 'export const ok = true;\n'); f.g('add', 'app.js'); f.g('commit', '-qm', 'code commit');
+    const native = f.ctx.git;
+    f.ctx.git = (args, options) => {
+      if (args[0] === 'push') return { status: 0, stdout: `To https://github.com/fixture/public.git\n \trefs/heads/${branch}:refs/heads/${branch}\t0000000..1111111\n` };
+      if (args[0] === 'ls-remote') return native(['ls-remote', '--', './remote.git'], options);
+      return native(args, options);
+    };
+    f.env.GIT_PLUGIN_TEST_SECRETS = JSON.stringify({ github_token: 'fixture-token' });
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ full_name: 'fixture/public', visibility: 'public' }) })));
+    // Retained docs/projects at tip is still refused.
+    expect((await checkRules(['push'], f.ctx)).refuse).toContain('public repository');
+    // Deleting legacy docs/projects makes the tip clean with no docs/projects added/modified in outgoing commits.
+    f.g('rm', '-rq', 'docs/projects'); f.g('commit', '-qm', 'remove legacy docs');
+    expect(await checkRules(['push'], f.ctx)).toBeUndefined();
+    // Adding docs/projects in an outgoing commit and deleting it before tip is still refused.
+    mkdirSync(path.join(f.cwd, 'docs', 'projects'), { recursive: true });
+    f.write('docs/projects/new.md', 'secret'); f.g('add', 'docs'); f.g('commit', '-qm', 'accidental add');
+    f.g('rm', '-rq', 'docs/projects'); f.g('commit', '-qm', 'oops delete');
+    expect((await checkRules(['push'], f.ctx)).refuse).toContain('public repository');
+  });
   it('checks the checked commit path after staging and does not commit a secret', async () => {
     f.env.GIT_PLUGIN_TEST_SECRETS = JSON.stringify({ KEY: 'test-secret-value' });
     f.write('file', 'test-secret-value');
