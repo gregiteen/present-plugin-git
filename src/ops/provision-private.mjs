@@ -16,7 +16,11 @@ function gitRead(ctx,args) {
   return String(result.stdout||'').trim();
 }
 async function githubApi(ctx,method,endpoint,body) {
-  const secret=trJson(ctx,['auth','secret','get','github_token','--json']);
+  let secret=trJson(ctx,['auth','secret','get','github_token','--json']);
+  if(!secret.found){
+    try{secret=trJson(ctx,['auth','secret','get','github_token','--scope','global','--json']);}
+    catch{/* preserve primary check outcome */}
+  }
   if(!secret.found||typeof secret.value!=='string'||!secret.value||/[\r\n\0]/.test(secret.value))fail('GitHub credential unavailable from Auth');
   let response;
   try {

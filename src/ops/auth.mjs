@@ -81,7 +81,11 @@ async function credential(args, ctx) {
     const host = hostName(attributes.host);
     if (!Object.hasOwn(hosts, host)) return 0;
     const key = hosts[host];
-    const result = jsonResult(tr(['auth', 'secret', 'get', key, '--json'], ctx), 'Auth store is unavailable');
+    let result = jsonResult(tr(['auth', 'secret', 'get', key, '--json'], ctx), 'Auth store is unavailable');
+    if (!result.found) {
+      try { result = jsonResult(tr(['auth', 'secret', 'get', key, '--scope', 'global', '--json'], ctx), 'Auth store is unavailable'); }
+      catch { /* preserve primary check outcome */ }
+    }
     if (!result.found || typeof result.value !== 'string' || !result.value || /[\r\n\0]/.test(result.value)) {
       throw new Error('Auth key is unavailable');
     }

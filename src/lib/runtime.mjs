@@ -30,9 +30,11 @@ export function tr(args, ctx) {
   });
 }
 
+import { parseTrJsonOutput } from '../ops/_support.mjs';
+
 export function jsonResult(result, reason) {
   if (result.status !== 0 || result.error || result.signal) throw new Error(reason);
-  try { return JSON.parse(result.stdout); } catch { throw new Error(reason); }
+  try { return parseTrJsonOutput(result.stdout); } catch { throw new Error(reason); }
 }
 
 export function emit(ctx, value, text) {
