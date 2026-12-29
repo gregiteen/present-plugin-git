@@ -70,6 +70,30 @@ describe('documentation guard', () => {
     } finally { plain.cleanup(); }
   });
 
+  it('allows a pin-only Present/SSSS dependency alignment commit without touching project docs', async () => {
+    f.write('package.json', JSON.stringify({ name: 'app', dependencies: { 'total-recall-brain': '^3.52.45', '@gregiteen/ssss-cli': '^0.12.26' } }, null, 2) + '\n');
+    f.write('package-lock.json', '{\n  "lockfileVersion": 3\n}\n');
+    f.write(DOC, '# Audit\nInit\n');
+    f.g('add', '.');
+    f.commit();
+
+    f.write('package.json', JSON.stringify({ name: 'app', dependencies: { 'total-recall-brain': '^3.52.46', '@gregiteen/ssss-cli': '^0.12.27' } }, null, 2) + '\n');
+    f.write('package-lock.json', '{\n  "lockfileVersion": 3,\n  "updated": true\n}\n');
+    f.g('add', 'package.json', 'package-lock.json');
+    expect(await checkDocs(['commit', '-m', 'chore(deps): align Present pin metadata'], f.ctx)).toBeUndefined();
+  });
+
+  it('refuses a package.json commit that alters non-pin dependencies without updating project docs', async () => {
+    f.write('package.json', JSON.stringify({ name: 'app', dependencies: { 'total-recall-brain': '^3.52.45', lodash: '^4.17.20' } }, null, 2) + '\n');
+    f.write(DOC, '# Audit\nInit\n');
+    f.g('add', '.');
+    f.commit();
+
+    f.write('package.json', JSON.stringify({ name: 'app', dependencies: { 'total-recall-brain': '^3.52.46', lodash: '^4.17.21' } }, null, 2) + '\n');
+    f.g('add', 'package.json');
+    expect((await checkDocs(['commit', '-m', 'chore(deps): bump lodash'], f.ctx))?.refuse).toContain('Project documents were not updated');
+  });
+
   it('does not run for non-commit commands or help', async () => {
     expect(await checkDocs(['push'], f.ctx)).toBeUndefined();
     expect(await checkDocs(['commit', '-h'], f.ctx)).toBeUndefined();

@@ -1,6 +1,36 @@
 import { gitText, helpOnly, invocation, prospectiveCommit } from './_support.mjs';
 import { isPublicRepository } from './rules.mjs';
 
+const PIN_ONLY_FILES = new Set([
+  'package.json',
+  'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+  'package-lock.json',
+]);
+
+export function isPinOnlyPackageJsonDiff(diffText = '') {
+  const changedLines = String(diffText || '')
+    .split(/\r?\n/)
+    .filter(l => (l.startsWith('+') || l.startsWith('-')) && !l.startsWith('+++') && !l.startsWith('---'));
+  if (!changedLines.length) return true;
+  return changedLines.every(line =>
+    /"(?:total-recall-brain|@gregiteen\/present|present-cli|@gregiteen\/ssss-cli)"\s*:\s*"/.test(line)
+  );
+}
+
+function isPinOnlyStagedCommit(ctx, changed) {
+  if (!changed.length) return false;
+  if (!changed.every(file => PIN_ONLY_FILES.has(String(file || '').replace(/\\/g, '/').split('/').pop()))) {
+    return false;
+  }
+  const pkgFiles = changed.filter(file => String(file || '').replace(/\\/g, '/').split('/').pop() === 'package.json');
+  for (const pkgFile of pkgFiles) {
+    const diff = gitText(ctx, ['diff', '--cached', '-U0', '--', pkgFile]);
+    if (!isPinOnlyPackageJsonDiff(diff)) return false;
+  }
+  return true;
+}
+
 /**
  * A Project Manager document: one of the five-document suite files under
  * `docs/projects/<state>/<PROJECT>/` (AUDIT, PRD, ARCHITECTURE, DEVELOPMENT_PLAN,
@@ -47,6 +77,8 @@ export async function checkDocs(args, ctx) {
     const touchesProjectDoc = changed.some(isProjectDocPath);
     const codeChanges = changed.filter(file => !isProjectDocPath(file));
     if (touchesProjectDoc || !codeChanges.length) return;
+    // Fleet dependency pin alignment commits (strictly Present/SSSS pin metadata + lockfiles) do not alter project behavior.
+    if (isPinOnlyStagedCommit(call.ctx, changed)) return;
     // Public repositories cannot commit internal docs/projects/ records (enforced by rules.mjs).
     if (await isPublicRepository(call.ctx)) return;
     return {
