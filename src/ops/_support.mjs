@@ -46,8 +46,33 @@ export function tr(ctx, args, acceptedStatuses = [0]) {
   if (result.error || !acceptedStatuses.includes(result.status)) throw new Error(`Total Recall ${args.slice(0, 3).join(' ')} failed`);
   return result.stdout;
 }
+function isDiagnosticLine(line) {
+  const trimmed = line.trim();
+  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return false;
+  try {
+    const obj = JSON.parse(trimmed);
+    return Boolean(
+      obj && typeof obj === 'object' && !Array.isArray(obj) &&
+      typeof obj.timestamp === 'string' && typeof obj.level === 'string' &&
+      typeof obj.subsystem === 'string' && typeof obj.message === 'string',
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function parseTrJsonOutput(raw) {
+  const text = String(raw ?? '').trim();
+  if (!text) throw new Error('Empty output');
+  try { return JSON.parse(text); } catch { /* strip leading/trailing NDJSON diagnostic lines */ }
+  const lines = text.split('\n');
+  while (lines.length && (!lines[0].trim() || isDiagnosticLine(lines[0]))) lines.shift();
+  while (lines.length && (!lines[lines.length - 1].trim() || isDiagnosticLine(lines[lines.length - 1]))) lines.pop();
+  return JSON.parse(lines.join('\n'));
+}
+
 export function trJson(ctx, args, acceptedStatuses) {
-  try { return JSON.parse(tr(ctx, args, acceptedStatuses)); }
+  try { return parseTrJsonOutput(tr(ctx, args, acceptedStatuses)); }
   catch { throw new Error(`Total Recall ${args.slice(0, 3).join(' ')} returned no valid result`); }
 }
 

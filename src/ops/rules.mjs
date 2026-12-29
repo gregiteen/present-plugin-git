@@ -35,7 +35,11 @@ async function visibility(ctx, destination) {
   } catch { /* Live visibility can still prove the rule. */ }
   let value;
   try {
-    const secret = trJson(ctx, ['auth', 'secret', 'get', 'github_token', '--json']);
+    let secret = trJson(ctx, ['auth', 'secret', 'get', 'github_token', '--json']);
+    if (!secret.found) {
+      try { secret = trJson(ctx, ['auth', 'secret', 'get', 'github_token', '--scope', 'global', '--json']); }
+      catch { /* preserve primary check outcome */ }
+    }
     if (!secret.found || typeof secret.value !== 'string' || !secret.value || /[\r\n\0]/.test(secret.value)) throw new Error('Auth unavailable');
     const response = await fetch('https://api.github.com/repos/' + encodeURIComponent(target.owner) + '/' + encodeURIComponent(target.name), {
       headers: { Authorization: 'Bearer ' + secret.value, Accept: 'application/vnd.github+json', 'User-Agent': 'Total-Recall-Git' },

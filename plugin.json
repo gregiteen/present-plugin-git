@@ -391,6 +391,19 @@
         "name": "identity",
         "description": "Show who commits here and which identities the history publishes; exits 1 on a missing or machine-derived identity (--json for machine output)",
         "effect": "read"
+      },
+      {
+        "name": "unlock",
+        "description": "Remove a stale .git/index.lock after verifying no active process holds it",
+        "effect": "write",
+        "args": [
+          {
+            "name": "force",
+            "flag": "--force",
+            "type": "boolean",
+            "label": "Allow removing a lock younger than 5 seconds when unheld"
+          }
+        ]
       }
     ]
   },

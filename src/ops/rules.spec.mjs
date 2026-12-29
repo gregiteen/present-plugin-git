@@ -3,6 +3,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixture } from '../../test/phase2-fixtures.mjs';
 import { checkRules, machineEmail, githubRepository } from './rules.mjs';
+import { parseTrJsonOutput } from './_support.mjs';
 import { spawnSync } from 'node:child_process';
 // Commit through the real CLI: the registry runs every guard, then the plugin's checked commit.
 const CLI = new URL('../../cli.mjs', import.meta.url).href;
@@ -174,5 +175,10 @@ describe('repository rules', () => {
     expect(r.status).toBe(0);
     expect(f.g('show', '--name-only', '--format=', 'HEAD').trim()).toBe('safe');
     expect(r.stdout + r.stderr).not.toContain('test-secret-value');
+  });
+  it('parses JSON payloads surrounded by leading or trailing NDJSON diagnostic log lines', () => {
+    const warn = '{"timestamp":"2026-12-29T08:06:22.701Z","level":"warn","subsystem":"embeddings","message":"embeddings.db > 100 MB"}';
+    const payload = '{\n  "ok": true,\n  "found": true,\n  "value": "tok"\n}';
+    expect(parseTrJsonOutput(`${warn}\n${payload}\n${warn}\n`)).toEqual({ ok: true, found: true, value: 'tok' });
   });
 });
