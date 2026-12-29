@@ -121,8 +121,27 @@ export async function checkRules(args, ctx) {
       const { commits, tips, destinations: actualDestinations } = outgoingPush(call.ctx, call.args);
       destinations = actualDestinations;
       const tipSet = new Set(tips || commits);
+      // Commits already advertised by a verified third-party `upstream` GitHub remote were
+      // authored outside this fork; still check all fork-authored commits and every path/workflow rule.
+      let identityCommits = new Set(commits);
+      const upstreamUrl = call.ctx.git(['remote', 'get-url', 'upstream']);
+      const upstreamRepo = upstreamUrl.status === 0 ? githubRepository(String(upstreamUrl.stdout || '').trim()) : null;
+      const destRepos = (destinations || []).map(githubRepository);
+      if (upstreamRepo && destRepos.length && destRepos.every(d => d && d.owner.toLowerCase() !== upstreamRepo.owner.toLowerCase())) {
+        const upstreamLs = call.ctx.git(['ls-remote', '--', String(upstreamUrl.stdout || '').trim()]);
+        if (upstreamLs.status === 0) {
+          const upstreamOids = [...new Set(String(upstreamLs.stdout || '').split('\n').map(l => l.split(/\s+/)[0]).filter(oid => /^[a-f0-9]{40,64}$/.test(oid)))]
+            .filter(oid => call.ctx.git(['cat-file', '-e', `${oid}^{commit}`]).status === 0);
+          if (upstreamOids.length && tipSet.size) {
+            const own = gitText(call.ctx, ['rev-list', ...tipSet, '--not', ...upstreamOids, '--']).trim().split('\n').filter(Boolean);
+            identityCommits = new Set(own);
+          }
+        }
+      }
       for (const commit of commits) {
-        checkIdentity(gitText(call.ctx, ['show', '-s', '--format=%an <%ae>%n%cn <%ce>', commit]));
+        if (identityCommits.has(commit)) {
+          checkIdentity(gitText(call.ctx, ['show', '-s', '--format=%an <%ae>%n%cn <%ce>', commit]));
+        }
         for (const file of gitText(call.ctx, ['diff-tree', '--root', '--no-commit-id', '-r', '--name-only', '--diff-filter=ACMRT', '-z', commit]).split('\0').filter(Boolean)) {
           paths.add(file);
         }

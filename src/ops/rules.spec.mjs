@@ -181,4 +181,30 @@ describe('repository rules', () => {
     const payload = '{\n  "ok": true,\n  "found": true,\n  "value": "tok"\n}';
     expect(parseTrJsonOutput(`${warn}\n${payload}\n${warn}\n`)).toEqual({ ok: true, found: true, value: 'tok' });
   });
+  it('exempts third-party upstream commits from machine-identity refusal while enforcing fork commit identity', async () => {
+    f.env.GIT_AUTHOR_EMAIL = 'contributor@macbook.local';
+    f.env.GIT_COMMITTER_EMAIL = 'contributor@macbook.local';
+    f.commit('upstream.txt', 'third-party upstream commit');
+    const upstreamHead = f.g('rev-parse', 'HEAD').trim();
+    f.env.GIT_AUTHOR_EMAIL = 'forker@example.com';
+    f.env.GIT_COMMITTER_EMAIL = 'forker@example.com';
+    f.commit('fork.txt', 'clean fork commit');
+    const tipHead = f.g('rev-parse', 'HEAD').trim();
+    f.g('remote', 'add', 'origin', 'https://github.com/forker/fork-repo.git');
+    f.g('remote', 'add', 'upstream', 'https://github.com/thirdparty/orig-repo.git');
+    const native = f.ctx.git;
+    f.ctx.git = (args, options) => {
+      if (args[0] === 'push') return { status: 0, stdout: `To https://github.com/forker/fork-repo.git\n*\trefs/heads/main:refs/heads/main\t[new branch]\n` };
+      if (args[0] === 'ls-remote' && args[2] === 'https://github.com/forker/fork-repo.git') return { status: 0, stdout: '' };
+      if (args[0] === 'ls-remote' && args[2] === 'https://github.com/thirdparty/orig-repo.git') return { status: 0, stdout: `${upstreamHead}\trefs/heads/main\n` };
+      return native(args, options);
+    };
+    expect(await checkRules(['push', 'origin', 'main'], f.ctx)).toBeUndefined();
+    // A new fork commit with a machine-derived identity is still refused even with upstream present.
+    f.env.GIT_AUTHOR_EMAIL = 'forker@macmini.local';
+    f.env.GIT_COMMITTER_EMAIL = 'forker@macmini.local';
+    f.commit('bad-fork.txt', 'bad fork commit');
+    expect(f.g('rev-parse', 'HEAD~1').trim()).toBe(tipHead);
+    expect((await checkRules(['push', 'origin', 'main'], f.ctx)).refuse).toContain('machine-derived');
+  });
 });
