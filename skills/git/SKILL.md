@@ -1,13 +1,13 @@
 ---
 name: git
-description: "The whole git CLI through Total Recall: sign-in from the auth store, guarded commits and pushes, undo, fleet state, and the intent behind every change."
+description: "The whole git CLI through Present: sign-in from the auth store, guarded commits and pushes, undo, fleet state, and the intent behind every change."
 version: 2.5.6
 repo_scoped: false
 ---
 
 # Git
 
-The whole git CLI through Total Recall: sign-in from the auth store, guarded commits and pushes, undo, fleet state, and the intent behind every change.
+The whole git CLI through Present: sign-in from the auth store, guarded commits and pushes, undo, fleet state, and the intent behind every change.
 
 ## Repository visibility
 
@@ -15,7 +15,7 @@ Internal project records require live GitHub repository visibility from the shar
 
 ## When to Use
 
-Use the `git` Total Recall plugin (`total-recall git`) instead of ad-hoc scripts or raw commands whenever working on git tasks.
+Use the `git` Present plugin (`total-recall git`) instead of ad-hoc scripts or raw commands whenever working on git tasks.
 
 ## Commands
 
@@ -80,7 +80,7 @@ repository and reports those recorded for a removed branch. It prunes missing
 records individually when safe. A merge through `total-recall git` removes a
 clean, unused worktree whose branch just landed in the local default branch.
 
-Ignored dependencies, build and cache directories, generated Total Recall
+Ignored dependencies, build and cache directories, generated Present
 indexes and Code Quality reports are disposable. The sweep also accepts
 regular ignored files that exactly match the same path in the primary checkout.
 Other ignored paths, including unique project documents and vault records,

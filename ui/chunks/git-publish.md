@@ -12,5 +12,5 @@ operations: [commit, push, credential-helper, auth, cli, undo]
 
 <section>
   <h2>Publish &amp; credential guard</h2>
-  <p>Run secret-firewalled commits and pushes, bind Total Recall git credentials, or undo recent working-tree changes.</p>
+  <p>Run secret-firewalled commits and pushes, bind Present git credentials, or undo recent working-tree changes.</p>
 </section>

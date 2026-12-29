@@ -1,6 +1,6 @@
 # Git
 
-The whole git CLI through Total Recall. Every git command works: anything that is not a plugin
+The whole git CLI through Present. Every git command works: anything that is not a plugin
 operation runs git itself, with your arguments, git's hooks, output and exit status. On top of git,
 the plugin signs git in from the auth store, checks commits and pushes, takes a snapshot before
 destructive commands, and records the intent behind each change.
@@ -17,7 +17,7 @@ The native Home opens with an audit and registered worktrees. It reads diff stat
 
 ## Quick start
 
-Run these commands with the installed Total Recall CLI. Review worktree and staged changes before a commit.
+Run these commands with the installed Present CLI. Review worktree and staged changes before a commit.
 
 ### First workflow
 
@@ -137,7 +137,7 @@ prunes eligible missing-folder records. The JSON report names each kept
 worktree and its reasons, commits and changed paths. It lists shared stashes
 recorded for each removed branch so the stash can be retrieved by object ID.
 
-Ignored build and cache directories, Total Recall derived indexes and Code
+Ignored build and cache directories, Present derived indexes and Code
 Quality reports are disposable. An ignored regular file also qualifies if it
 has identical bytes at the same path in the primary checkout. For other
 rebuildable paths, repeat `total-recall git config --add totalrecall.sweepDisposable
