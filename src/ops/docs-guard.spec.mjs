@@ -98,4 +98,93 @@ describe('documentation guard', () => {
     expect(await checkDocs(['push'], f.ctx)).toBeUndefined();
     expect(await checkDocs(['commit', '-h'], f.ctx)).toBeUndefined();
   });
+
+  describe('plugin skill and Home UI co-update guard', () => {
+    function initPluginRepo({ brick = false } = {}) {
+      mkdirSync(path.join(f.cwd, 'skills', 'demo'), { recursive: true });
+      mkdirSync(path.join(f.cwd, 'ui'), { recursive: true });
+      const manifest = {
+        id: 'demo',
+        name: 'Demo',
+        version: '0.1.0',
+        ...(brick ? { brick: true } : {
+          ui: {
+            home: 'demo-home',
+            elements: [{ id: 'demo-home', kind: 'panel', module: './ui/home.js' }],
+          },
+        }),
+        skills: [{ id: 'demo', path: './skills/demo/SKILL.md' }],
+      };
+      f.write('plugin.json', JSON.stringify(manifest, null, 2) + '\n');
+      f.write('cli.mjs', 'export const v = 1;\n');
+      f.write('skills/demo/SKILL.md', '---\nname: demo\n---\n# Demo\n');
+      if (!brick) f.write('ui/home.js', 'export default class DemoHome {}\n');
+      f.g('add', '.');
+      f.commit();
+    }
+
+    it('refuses plugin code changes when neither SKILL.md nor Home UI is updated', async () => {
+      initPluginRepo();
+      f.write('cli.mjs', 'export const v = 2;\n');
+      f.write(DOC, '# Audit\nUpdated\n');
+      f.g('add', '.');
+      const res = await checkDocs(['commit', '-m', 'feat: update cli'], f.ctx);
+      expect(res?.refuse).toContain('Plugin skill/Home not updated');
+      expect(res?.refuse).toContain('skills/demo/SKILL.md');
+      expect(res?.refuse).toContain('ui/home.js');
+    });
+
+    it('refuses plugin code changes when SKILL.md is updated but Home UI is omitted', async () => {
+      initPluginRepo();
+      f.write('cli.mjs', 'export const v = 2;\n');
+      f.write('skills/demo/SKILL.md', '---\nname: demo\n---\n# Demo v2\n');
+      f.write(DOC, '# Audit\nUpdated\n');
+      f.g('add', '.');
+      const res = await checkDocs(['commit', '-m', 'feat: update cli and skill'], f.ctx);
+      expect(res?.refuse).toContain('Plugin skill/Home not updated');
+      expect(res?.refuse).toContain('ui/home.js');
+      expect(res?.refuse).not.toContain('skills/demo/SKILL.md');
+    });
+
+    it('allows plugin code changes when both SKILL.md and Home UI are updated', async () => {
+      initPluginRepo();
+      f.write('cli.mjs', 'export const v = 2;\n');
+      f.write('skills/demo/SKILL.md', '---\nname: demo\n---\n# Demo v2\n');
+      f.write('ui/home.js', 'export default class DemoHome { v = 2; }\n');
+      f.write(DOC, '# Audit\nUpdated\n');
+      f.g('add', '.');
+      expect(await checkDocs(['commit', '-m', 'feat: update cli, skill, and home'], f.ctx)).toBeUndefined();
+    });
+
+    it('exempts brick plugins from Home UI while still requiring SKILL.md', async () => {
+      initPluginRepo({ brick: true });
+      f.write('cli.mjs', 'export const v = 2;\n');
+      f.write(DOC, '# Audit\nUpdated\n');
+      f.g('add', '.');
+      const refused = await checkDocs(['commit', '-m', 'feat: brick update'], f.ctx);
+      expect(refused?.refuse).toContain('skills/demo/SKILL.md');
+      expect(refused?.refuse).not.toContain('Home UI');
+
+      f.write('skills/demo/SKILL.md', '---\nname: demo\n---\n# Demo brick v2\n');
+      f.g('add', 'skills/demo/SKILL.md');
+      expect(await checkDocs(['commit', '-m', 'feat: brick update with skill'], f.ctx)).toBeUndefined();
+    });
+
+    it('allows test-only commits in a plugin repo without touching SKILL.md or Home UI', async () => {
+      initPluginRepo();
+      mkdirSync(path.join(f.cwd, 'test'), { recursive: true });
+      f.write('test/cli.test.mjs', 'export const ok = true;\n');
+      f.write(DOC, '# Audit\nUpdated\n');
+      f.g('add', '.');
+      expect(await checkDocs(['commit', '-m', 'test: add coverage'], f.ctx)).toBeUndefined();
+    });
+
+    it('allows explicit Skill-Impact: none and Home-Impact: none trailers for pure internal refactors', async () => {
+      initPluginRepo();
+      f.write('cli.mjs', 'export const v = 2;\n');
+      f.write(DOC, '# Audit\nUpdated\n');
+      f.g('add', '.');
+      expect(await checkDocs(['commit', '-m', 'refactor: internal cleanup\n\nSkill-Impact: none\nHome-Impact: none'], f.ctx)).toBeUndefined();
+    });
+  });
 });

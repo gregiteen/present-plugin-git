@@ -9,9 +9,13 @@ repo_scoped: false
 
 The whole git CLI through Present: sign-in from the auth store, guarded commits and pushes, undo, fleet state, and the intent behind every change.
 
-## Repository visibility
+## Repository visibility & commit guards
 
 Internal project records require live GitHub repository visibility from the shared Auth credential. The guard checks the actual push destination, rejects unknown providers or unavailable private visibility, and never relies on a local gh login.
+
+On `commit`, the documentation guard enforces:
+1. Code changes in repositories with a Project Manager `docs/projects/` suite must include an updated project document (exempt for pin-only Present/SSSS dependency commits and public repos).
+2. Runtime, CLI, or manifest changes in Present plugin repositories (`plugin.json` present) must co-update the plugin's declared `manifest.skills` file(s) and, for non-brick plugins with a declared `ui.home` module, its Home UI (or explicitly acknowledge no impact with `Skill-Impact: none` / `Home-Impact: none` commit trailers for pure internal refactors).
 
 ## When to Use
 
@@ -37,6 +41,16 @@ total-recall git worktree-sweep --json  # Fetch origin and preview cleanup. Pass
 total-recall git unmerged  # Branches with commits not in the default branch, worktrees with uncommitted changes and detached worktrees holding commits on no branch; --registered for every registered repository
 total-recall git where  # Machines and checkouts that contain a commit
 total-recall git why  # Blame one line plus the session, tracker item, decision and rules recorded when it was committed
+total-recall git group  # Group working-tree changes into session commits
+total-recall git message  # Draft a commit message from staged changes and tracker context
+total-recall git bisect-agent  # Automated git bisect against a quality gate
+total-recall git resolve  # Decision-assisted merge conflict resolution preview
+total-recall git handoff  # Export a verifiable SSSS branch handoff bundle
+total-recall git provision-private  # Preview or bind an exact registered private GitHub repository via Auth
+total-recall git worktree-list  # List linked worktrees for the current repository
+total-recall git worktree-remove  # Remove a clean linked worktree safely
+total-recall git worktree-claude-hook  # Claude Code hook adapter for worktree lifecycle
+total-recall git unlock  # Inspect or clear stale Git index/operation lock files safely
 ```
 
 Every git command works here: anything not listed above runs git itself with
