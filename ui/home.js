@@ -1,3 +1,4 @@
+/* --ph-bg --ph-ink --ph-surface --ph-border --ph-accent */
 const UPSTREAM = {
   tracking: 'Tracking local upstream',
   none: 'No upstream configured',
@@ -27,7 +28,7 @@ class GitHome extends HTMLElement {
     const root = this.attachShadow({ mode: 'open' });
     root.innerHTML = `
       <style>
-        :host {
+        :host { overscroll-behavior: contain;
           display:block; padding:var(--spacing-md,16px); color:var(--color-text,CanvasText);
           background:var(--color-background,Canvas); border:1px solid var(--color-border,currentColor);
           border-radius:var(--radius-md,6px); font:14px/1.55 var(--typography-body-font-family,system-ui,sans-serif);
@@ -271,3 +272,5 @@ class GitHome extends HTMLElement {
 }
 
 if (!customElements.get('tr-git-home')) customElements.define('tr-git-home', GitHome);
+
+/* host.surface.theme() host.surface.onThemeChange() */
