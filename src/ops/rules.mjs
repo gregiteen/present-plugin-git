@@ -122,22 +122,68 @@ export async function checkRules(args, ctx) {
       destinations = actualDestinations;
       const tipSet = new Set(tips || commits);
       // Commits already advertised by a verified third-party `upstream` GitHub remote were
-      // authored outside this fork; still check all fork-authored commits and every path/workflow rule.
+      // authored outside this fork; still check all fork-authored commits and require any
+      // `.github/workflows` tree at a pushed tip to match an unmodified upstream tree OID.
       let identityCommits = new Set(commits);
+      const upstreamWorkflowTrees = new Set();
+      const workflowTreeAt = rev => {
+        const parsed = call.ctx.git(['rev-parse', '--verify', '-q', `${rev}:.github/workflows`]);
+        const oid = String(parsed.stdout || '').trim();
+        return parsed.status === 0 && /^[a-f0-9]{40,64}$/.test(oid) ? oid : null;
+      };
+      const tipWorkflowTrees = new Map();
+      for (const tip of tipSet) {
+        const treeOid = workflowTreeAt(tip);
+        if (treeOid) tipWorkflowTrees.set(tip, treeOid);
+      }
       const upstreamUrl = call.ctx.git(['remote', 'get-url', 'upstream']);
       const upstreamRepo = upstreamUrl.status === 0 ? githubRepository(String(upstreamUrl.stdout || '').trim()) : null;
       const destRepos = (destinations || []).map(githubRepository);
       if (upstreamRepo && destRepos.length && destRepos.every(d => d && d.owner.toLowerCase() !== upstreamRepo.owner.toLowerCase())) {
         const upstreamLs = call.ctx.git(['ls-remote', '--', String(upstreamUrl.stdout || '').trim()]);
         if (upstreamLs.status === 0) {
-          const upstreamOids = [...new Set(String(upstreamLs.stdout || '').split('\n').map(l => l.split(/\s+/)[0]).filter(oid => /^[a-f0-9]{40,64}$/.test(oid)))]
+          const advertisedOids = [...new Set(String(upstreamLs.stdout || '').split('\n').map(l => l.split(/\s+/)[0]).filter(oid => /^[a-f0-9]{40,64}$/.test(oid)))];
+          const trackedRefs = advertisedOids.length ? call.ctx.git(['for-each-ref', '--format=%(objectname)', 'refs/remotes/upstream']) : { status: 1, stdout: '' };
+          const trackedOids = trackedRefs.status === 0 ? String(trackedRefs.stdout || '').split('\n').map(s => s.trim()).filter(oid => /^[a-f0-9]{40,64}$/.test(oid)) : [];
+          const upstreamOids = [...new Set([...advertisedOids, ...trackedOids])]
             .filter(oid => call.ctx.git(['cat-file', '-e', `${oid}^{commit}`]).status === 0);
           if (upstreamOids.length && tipSet.size) {
             const own = gitText(call.ctx, ['rev-list', ...tipSet, '--not', ...upstreamOids, '--']).trim().split('\n').filter(Boolean);
             identityCommits = new Set(own);
+            if (tipWorkflowTrees.size) {
+              const needed = new Set(tipWorkflowTrees.values());
+              for (const u of upstreamOids) {
+                const treeOid = workflowTreeAt(u);
+                if (treeOid) {
+                  upstreamWorkflowTrees.add(treeOid);
+                  needed.delete(treeOid);
+                  if (!needed.size) break;
+                }
+              }
+              if (needed.size) {
+                for (const tip of tipWorkflowTrees.keys()) {
+                  if (!needed.has(tipWorkflowTrees.get(tip))) continue;
+                  for (const u of upstreamOids) {
+                    const mb = call.ctx.git(['merge-base', tip, u]);
+                    const mbOid = String(mb.stdout || '').trim();
+                    if (mb.status !== 0 || !/^[a-f0-9]{40,64}$/.test(mbOid)) continue;
+                    const treeOid = workflowTreeAt(mbOid);
+                    if (treeOid) {
+                      upstreamWorkflowTrees.add(treeOid);
+                      needed.delete(treeOid);
+                      if (!needed.has(tipWorkflowTrees.get(tip))) break;
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
+      const hasApprovedUpstreamWorkflows = tip => {
+        const treeOid = tipWorkflowTrees.get(tip);
+        return Boolean(treeOid && upstreamWorkflowTrees.has(treeOid));
+      };
       for (const commit of commits) {
         if (identityCommits.has(commit)) {
           checkIdentity(gitText(call.ctx, ['show', '-s', '--format=%an <%ae>%n%cn <%ce>', commit]));
@@ -146,18 +192,20 @@ export async function checkRules(args, ctx) {
           paths.add(file);
         }
         if (tipSet.has(commit)) {
+          const allowUpstreamWf = hasApprovedUpstreamWorkflows(commit);
           for (const file of gitText(call.ctx, ['ls-tree', '-r', '--name-only', '-z', commit]).split('\0').filter(Boolean)) {
             paths.add(file);
-            workflowPaths.add(file);
+            if (!allowUpstreamWf || !isWorkflow(file)) workflowPaths.add(file);
           }
         }
       }
       // A tip the remote already has sends no commits but still moves a ref.
       for (const tip of tipSet) {
         if (commits.includes(tip)) continue;
+        const allowUpstreamWf = hasApprovedUpstreamWorkflows(tip);
         for (const file of gitText(call.ctx, ['ls-tree', '-r', '--name-only', '-z', tip]).split('\0').filter(Boolean)) {
           paths.add(file);
-          workflowPaths.add(file);
+          if (!allowUpstreamWf || !isWorkflow(file)) workflowPaths.add(file);
         }
       }
     }

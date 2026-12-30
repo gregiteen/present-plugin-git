@@ -11,7 +11,7 @@ The whole git CLI through Present: sign-in from the auth store, guarded commits 
 
 ## Repository visibility & commit guards
 
-Internal project records require live GitHub repository visibility from the shared Auth credential. The guard checks the actual push destination, rejects unknown providers or unavailable private visibility, and never relies on a local gh login.
+Internal project records require live GitHub repository visibility from the shared Auth credential. The guard checks the actual push destination, rejects unknown providers or unavailable private visibility, and never relies on a local gh login. Workflow files under `.github/workflows` are refused on `commit` and on `push`, except when pushing a verified third-party GitHub fork whose pushed tip retains an unmodified upstream `.github/workflows` Git tree OID.
 
 On `commit`, the documentation guard enforces:
 1. Code changes in repositories with a Project Manager `docs/projects/` suite must include an updated project document (exempt for pin-only Present/SSSS dependency commits and public repos).

@@ -7,7 +7,7 @@ plugin: git
 id: registered-worktrees
 intents: [list git worktrees, inspect linked worktrees, find detached worktree, show active checkouts]
 surfaces: [page, right]
-operations: [worktree-list]
+operations: [worktree-list, worktree-root, worktree-relocate, worktree-sweep, worktree-claude-hook]
 data: ["worktree-list:/ok", "worktree-list:/worktrees/0/head"]
 ---
 

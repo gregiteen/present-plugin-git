@@ -7,7 +7,7 @@ plugin: git
 id: git-publish
 intents: [commit changes, push branch, configure git auth, undo git change]
 surfaces: [page]
-operations: [commit, push, credential-helper, auth, cli, undo]
+operations: [commit, push, credential-helper, auth, cli, undo, provision-private, unlock]
 ---
 
 <section>

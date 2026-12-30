@@ -207,4 +207,28 @@ describe('repository rules', () => {
     expect(f.g('rev-parse', 'HEAD~1').trim()).toBe(tipHead);
     expect((await checkRules(['push', 'origin', 'main'], f.ctx)).refuse).toContain('machine-derived');
   });
+  it('allows unmodified third-party upstream workflow trees on push while refusing fork workflow edits or additions', async () => {
+    mkdirSync(path.join(f.cwd, '.github', 'workflows'), { recursive: true });
+    f.write('.github/workflows/ci.yml', 'name: upstream-ci\n');
+    f.g('add', '.github');
+    f.g('commit', '-qm', 'upstream ships workflow');
+    const upstreamHead = f.g('rev-parse', 'HEAD').trim();
+    // Fork adds a non-workflow commit on top of unmodified upstream workflows.
+    f.commit('AGENTS.md', 'sync instructions');
+    f.g('remote', 'add', 'origin', 'https://github.com/forker/fork-repo.git');
+    f.g('remote', 'add', 'upstream', 'https://github.com/thirdparty/orig-repo.git');
+    const native = f.ctx.git;
+    f.ctx.git = (args, options) => {
+      if (args[0] === 'push') return { status: 0, stdout: `To https://github.com/forker/fork-repo.git\n*\trefs/heads/main:refs/heads/main\t[new branch]\n` };
+      if (args[0] === 'ls-remote' && args[2] === 'https://github.com/forker/fork-repo.git') return { status: 0, stdout: '' };
+      if (args[0] === 'ls-remote' && args[2] === 'https://github.com/thirdparty/orig-repo.git') return { status: 0, stdout: `${upstreamHead}\trefs/heads/main\n` };
+      return native(args, options);
+    };
+    expect(await checkRules(['push', 'origin', 'main'], f.ctx)).toBeUndefined();
+    // Modifying or adding any workflow file on the fork changes the tree OID and is refused.
+    f.write('.github/workflows/fork.yml', 'name: fork-added\n');
+    f.g('add', '.github/workflows/fork.yml');
+    f.g('commit', '-qm', 'fork adds workflow');
+    expect((await checkRules(['push', 'origin', 'main'], f.ctx)).refuse).toContain('Workflow');
+  });
 });

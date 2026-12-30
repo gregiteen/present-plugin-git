@@ -1,7 +1,8 @@
 {
   "version": 3,
   "toolchain": "javascript",
-  "globalLock": true,
+  "globalLock": false,
+  "stallSeconds": 300,
   "lock": {
     "staleAfterMinutes": 45
   },
@@ -14,6 +15,16 @@
     ".cjs"
   ],
   "checks": [
+    {
+      "id": "plugin-compliance",
+      "tier": "fast",
+      "cmd": [
+        "total-recall",
+        "code-quality",
+        "plugin-check"
+      ],
+      "parser": "generic"
+    },
     {
       "id": "test",
       "tier": "full",
