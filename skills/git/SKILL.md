@@ -1,7 +1,7 @@
 ---
 name: git
 description: "The whole git CLI through Present: sign-in from the auth store, guarded commits and pushes, undo, fleet state, and the intent behind every change."
-version: 2.5.6
+version: 2.5.8
 repo_scoped: false
 ---
 
