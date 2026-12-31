@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fixture } from '../../test/phase2-fixtures.mjs';
-import { checkRules, machineEmail, githubRepository } from './rules.mjs';
+import { checkRules, machineEmail, githubRepository, readGithubCliVisibility } from './rules.mjs';
 import { parseTrJsonOutput } from './_support.mjs';
 import { spawnSync } from 'node:child_process';
 // Commit through the real CLI: the registry runs every guard, then the plugin's checked commit.
@@ -38,6 +38,60 @@ describe('repository rules', () => {
     expect(api).toHaveBeenCalledWith('https://api.github.com/repos/fixture/repo', expect.objectContaining({redirect:'error',headers:expect.objectContaining({Authorization:'Bearer fixture-token'})}));
     f.env.GIT_PLUGIN_TEST_SERVICE_FAIL = '1';
     expect((await checkRules(['commit'], f.ctx)).refuse).toContain('Cannot verify');
+  });
+  it('uses only live exact official CLI metadata after a REST transport outage', async () => {
+    const remote = 'https://github.com/fixture/repo.git';
+    f.g('remote','add','origin',remote);
+    mkdirSync(path.join(f.cwd,'docs','projects'),{recursive:true});
+    f.write('docs/projects/a','internal'); f.g('add','docs');
+    f.env.GIT_PLUGIN_TEST_SECRETS=JSON.stringify({github_token:'fixture-token'});
+    const data={full_name:'fixture/repo',owner:{login:'fixture'},name:'repo',html_url:'https://github.com/fixture/repo',id:123,private:true,visibility:'private'};
+    const run=vi.fn(()=>({status:0,stdout:JSON.stringify(data),stderr:'sensitive fixture diagnostic'}));
+    const readCli=vi.fn(destination=>readGithubCliVisibility(destination,{run}));
+    vi.stubGlobal('fetch',vi.fn(async()=>{throw Error('fixture transport');}));
+    expect(await checkRules(['commit'],f.ctx,{readCli})).toBeUndefined();
+    expect(readCli).toHaveBeenCalledWith(remote);
+    const [bin,args,options]=run.mock.calls[0];
+    expect(bin).toBe('gh');
+    expect(args.slice(0,8)).toEqual(['api','--hostname','github.com','--method','GET','--cache','0s','repos/fixture/repo']);
+    expect(options).toMatchObject({shell:false,timeout:8000,maxBuffer:65536});
+    expect(JSON.stringify(options.env)).not.toContain('fixture-token');
+    expect(options.env).not.toHaveProperty('GH_TOKEN');
+    expect(options.env).not.toHaveProperty('GITHUB_TOKEN');
+    expect(options.env).not.toHaveProperty('GH_CONFIG_DIR');
+    for (const bad of [
+      {...data,private:false}, {...data,visibility:'internal'}, {...data,name:'renamed'},
+      {...data,full_name:'fixture/renamed'}, {...data,owner:{login:'foreign'}},
+      {...data,html_url:'https://evil.test/fixture/repo'}, {...data,id:null}
+    ]) {
+      run.mockReturnValue({status:0,stdout:JSON.stringify(bad)});
+      expect((await checkRules(['commit'],f.ctx,{readCli})).refuse).toContain('Cannot verify');
+    }
+    run.mockReturnValue({status:1,stdout:JSON.stringify(data),stderr:'fixture-token'});
+    expect((await checkRules(['commit'],f.ctx,{readCli})).refuse).toContain('Cannot verify');
+    run.mockReturnValue({status:0,stdout:JSON.stringify({...data,private:false,visibility:'public'})});
+    expect((await checkRules(['commit'],f.ctx,{readCli})).refuse).toContain('public repository');
+    expect(readGithubCliVisibility('https://evil.test/fixture/repo',{run})).toBeNull();
+  });
+  it('does not fallback on Auth denial, throttling, missing repository, malformed or renamed REST response', async()=>{
+    f.g('remote','add','origin','https://github.com/fixture/repo.git');
+    mkdirSync(path.join(f.cwd,'docs','projects'),{recursive:true});
+    f.write('docs/projects/a','internal');f.g('add','docs');
+    f.env.GIT_PLUGIN_TEST_SECRETS=JSON.stringify({github_token:'fixture-token'});
+    const readCli=vi.fn(()=> 'PRIVATE');
+    const fetcher=vi.fn();vi.stubGlobal('fetch',fetcher);
+    for(const status of [401,403,404,429]){
+      fetcher.mockResolvedValue({ok:false,status});
+      expect((await checkRules(['commit'],f.ctx,{readCli})).refuse).toContain('Cannot verify');
+    }
+    fetcher.mockResolvedValue({ok:true,json:async()=>({full_name:'other/renamed',visibility:'private'})});
+    expect((await checkRules(['commit'],f.ctx,{readCli})).refuse).toContain('Cannot verify');
+    fetcher.mockResolvedValue({ok:true,json:async()=>{throw Error('invalid body');}});
+    expect((await checkRules(['commit'],f.ctx,{readCli})).refuse).toContain('Cannot verify');
+    expect(readCli).not.toHaveBeenCalled();
+    fetcher.mockResolvedValue({ok:false,status:503});
+    expect(await checkRules(['commit'],f.ctx,{readCli})).toBeUndefined();
+    expect(readCli).toHaveBeenCalledTimes(1);
   });
   it('rejects arbitrary hosts and credential-bearing URLs without calling Auth or the API', async () => {
     expect(githubRepository('git@github.com:fixture/repo.git')).toEqual({owner:'fixture',name:'repo'});

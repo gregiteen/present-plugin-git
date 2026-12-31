@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import os from 'node:os';
 import { parseArgs } from 'node:util';
 import { collectAudit, collectIdentity, isPassthrough } from '../../cli.mjs';
 import { checkSecrets } from './secret-firewall.mjs';
@@ -22,7 +24,34 @@ export function githubRepository(remote) {
   return { owner: match[1], name };
 }
 
-async function visibility(ctx, destination) {
+/** Fixed GitHub CLI metadata request after a REST transport outage. No auth token
+ * is passed to the subprocess and no diagnostic is returned. Resolve gh only
+ * through host system install paths, never a repository-controlled PATH/config.
+ */
+export function readGithubCliVisibility(destination, { run = spawnSync } = {}) {
+  const target = githubRepository(destination);
+  if (!target) return null;
+  const full = target.owner + '/' + target.name;
+  const args = ['api', '--hostname', 'github.com', '--method', 'GET', '--cache', '0s', 'repos/' + full,
+    '--jq', '{full_name,owner:{login:.owner.login},name,private,visibility,html_url,id}'];
+  const env = { HOME: os.homedir(), PATH: '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/opt/local/bin',
+    GH_HOST: 'github.com', GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', GH_PAGER: 'cat', NO_COLOR: '1' };
+  try {
+    const result = run('gh', args, { cwd: os.homedir(), env, encoding: 'utf8', shell: false,
+      stdio: ['ignore', 'pipe', 'pipe'], timeout: 8000, maxBuffer: 64 * 1024 });
+    if (result.error || result.signal || result.status !== 0 || !result.stdout) return null;
+    const data = JSON.parse(result.stdout);
+    const same = (value, expected) => typeof value === 'string' && value.toLowerCase() === expected.toLowerCase();
+    if (!same(data.full_name, full) || !same(data.owner?.login, target.owner) || !same(data.name, target.name) ||
+        !same(data.html_url, 'https://github.com/' + full) || !Number.isSafeInteger(data.id) || data.id < 1) return null;
+    if (data.visibility === 'private' && data.private === true) return 'PRIVATE';
+    if (data.visibility === 'public' && data.private === false) return 'PUBLIC';
+    // An ambiguous/internal result from the alternate transport grants no access.
+    return null;
+  } catch { return null; }
+}
+
+async function visibility(ctx, destination, readCli = readGithubCliVisibility) {
   const target = githubRepository(destination);
   if (!target) throw new Error('Cannot verify repository visibility for internal project records');
   const repository = repoId(ctx);
@@ -33,7 +62,7 @@ async function visibility(ctx, destination) {
     store = await stateStore(ctx, 'visibility');
     cached = store.read({})[repository];
   } catch { /* Live visibility can still prove the rule. */ }
-  let value;
+  let value, transportUnavailable = false;
   try {
     let secret = trJson(ctx, ['auth', 'secret', 'get', 'github_token', '--json']);
     if (!secret.found) {
@@ -41,17 +70,26 @@ async function visibility(ctx, destination) {
       catch { /* preserve primary check outcome */ }
     }
     if (!secret.found || typeof secret.value !== 'string' || !secret.value || /[\r\n\0]/.test(secret.value)) throw new Error('Auth unavailable');
-    const response = await fetch('https://api.github.com/repos/' + encodeURIComponent(target.owner) + '/' + encodeURIComponent(target.name), {
+    let response;
+    try { response = await fetch('https://api.github.com/repos/' + encodeURIComponent(target.owner) + '/' + encodeURIComponent(target.name), {
       headers: { Authorization: 'Bearer ' + secret.value, Accept: 'application/vnd.github+json', 'User-Agent': 'Total-Recall-Git' },
       redirect: 'error', signal: AbortSignal.timeout(15000),
-    });
-    if (response.ok) {
+    }); } catch { transportUnavailable = true; }
+    if (response && response.status >= 500) transportUnavailable = true;
+    if (response?.ok) {
       const data = await response.json();
       if (typeof data.full_name === 'string' && data.full_name.toLowerCase() === (target.owner + '/' + target.name).toLowerCase()) {
         value = data.visibility?.toUpperCase();
       }
     }
   } catch { /* Never include HTTP or Auth diagnostics in guard output. */ }
+  // Auth/HTTP denial, malformed JSON and identity mismatch are not transport outages.
+  if (transportUnavailable) {
+    try {
+      const alternate = readCli(destination);
+      if (['PUBLIC', 'PRIVATE'].includes(alternate)) value = alternate;
+    } catch { /* Alternate diagnostics may contain credentials. */ }
+  }
   if (['PUBLIC', 'PRIVATE', 'INTERNAL'].includes(value)) {
     if (store) {
       try {
@@ -76,17 +114,17 @@ function commitDestinations(ctx) {
   return String(result.stdout || '').trim().split('\n').filter(Boolean);
 }
 
-export async function isPublicRepository(ctx) {
+export async function isPublicRepository(ctx, { readCli = readGithubCliVisibility } = {}) {
   try {
     const destinations = commitDestinations(ctx);
     for (const destination of destinations) {
-      if (await visibility(ctx, destination) === 'PUBLIC') return true;
+      if (await visibility(ctx, destination, readCli) === 'PUBLIC') return true;
     }
   } catch { /* Fail closed to false so private/offline repos keep the docs guard. */ }
   return false;
 }
 
-export async function checkRules(args, ctx) {
+export async function checkRules(args, ctx, { readCli = readGithubCliVisibility } = {}) {
   const call = invocation(args, ctx);
   if (!['commit', 'push'].includes(call.command) || helpOnly(args)) return;
   let prospective;
@@ -216,7 +254,7 @@ export async function checkRules(args, ctx) {
         throw new Error('Cannot verify repository visibility for internal project records');
       }
       for (const destination of destinations) {
-        if (await visibility(call.ctx, destination) === 'PUBLIC') return { refuse: 'Internal project records cannot enter a public repository (docs/projects)' };
+        if (await visibility(call.ctx, destination, readCli) === 'PUBLIC') return { refuse: 'Internal project records cannot enter a public repository (docs/projects)' };
       }
     }
   } catch (error) { return { refuse: error.message }; }
