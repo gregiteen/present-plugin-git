@@ -464,7 +464,8 @@
     "color": "#b45309",
     "accent": "#f59e0b",
     "badge": "Repository Hygiene",
-    "font": "space-grotesk"
+    "font": "space-grotesk",
+    "logo": "ui/logo.svg"
   },
   "startup_check": {
     "command": "unmerged",
