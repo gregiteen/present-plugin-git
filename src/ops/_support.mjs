@@ -159,7 +159,7 @@ export function outgoingCommits(ctx, args = []) {
 // The commits a push sends, and the tips its refs will point to. `tips` is null when the
 // push could not be resolved (fallback); callers must then treat every commit as a tip.
 export function outgoingPush(ctx, args = []) {
-  const dry = ctx.git(['push', '--dry-run', '--porcelain', ...args.filter(a => a !== '--porcelain' && a !== '--dry-run')]);
+  const dry = ctx.git(['push', '--dry-run', '--no-verify', '--porcelain', ...args.filter(a => a !== '--porcelain' && a !== '--dry-run' && a !== '--no-verify')]);
   if (dry.error || ![0, 1].includes(dry.status)) return { commits: allUnpushedCommits(ctx, args), tips: null };
   const tips = [];
   let remote = null;
