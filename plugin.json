@@ -47,7 +47,20 @@
       {
         "name": "audit",
         "description": "Summarise branch, worktree, upstream and stash state (--json for machine output)",
-        "effect": "read"
+        "effect": "read",
+        "when_to_use": "Summarise branch, worktree, upstream and stash state (--json for machine output).",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git audit",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present git audit --json"
+        ],
+        "next_commands": [
+          "present git --help"
+        ]
       },
       {
         "name": "diff",
@@ -72,6 +85,19 @@
             "type": "string",
             "label": "Base ref"
           }
+        ],
+        "when_to_use": "Read a stat or patch for unstaged, staged or base-relative changes.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git diff",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present git diff --json"
+        ],
+        "next_commands": [
+          "present git --help"
         ]
       },
       {
@@ -86,6 +112,19 @@
             "label": "git commit arguments",
             "positional": true
           }
+        ],
+        "when_to_use": "Check identity, conflicts, HEAD, secrets and repository rules, then run git's own commit with your arguments.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git commit",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present git commit --json"
+        ],
+        "next_commands": [
+          "present git --help"
         ]
       },
       {
@@ -100,6 +139,19 @@
             "label": "git push arguments",
             "positional": true
           }
+        ],
+        "when_to_use": "Check outgoing commits for secrets and rules, turn --force into --force-with-lease, then run git's own push.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git push",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present git push --json"
+        ],
+        "next_commands": [
+          "present git --help"
         ]
       },
       {
@@ -107,12 +159,38 @@
         "description": "Preview or bind an exact registered private GitHub repository using Auth; never push code",
         "effect": "write",
         "terminal_only": true,
-        "timeout_ms": 120000
+        "timeout_ms": 120000,
+        "when_to_use": "Preview or bind an exact registered private GitHub repository using Auth; never push code.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git provision-private",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present git provision-private --json"
+        ],
+        "next_commands": [
+          "present git --help"
+        ]
       },
       {
         "name": "credential-helper",
         "description": "Git credential helper: give git the mapped auth-store credential (get); store and erase do nothing",
-        "effect": "read"
+        "effect": "read",
+        "when_to_use": "Git credential helper: give git the mapped auth-store credential (get); store and erase do nothing.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git credential-helper",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present git credential-helper --json"
+        ],
+        "next_commands": [
+          "present git --help"
+        ]
       },
       {
         "name": "auth",
@@ -125,13 +203,39 @@
             "label": "status | map | setup",
             "positional": true
           }
+        ],
+        "when_to_use": "Sign-in: status (live check, no secret shown), map <host> <KEY>, setup (helper entries for this machine).",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git auth",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present git auth --json"
+        ],
+        "next_commands": [
+          "present git --help"
         ]
       },
       {
         "name": "cli",
         "description": "Git CLI metadata (version, path, install source, upstream, release notes); --all-nodes for the mesh; cli update updates git through its installer",
         "effect": "write",
-        "timeout_ms": 600000
+        "timeout_ms": 600000,
+        "when_to_use": "Git CLI metadata (version, path, install source, upstream, release notes); --all-nodes for the mesh; cli update updates git through its installer.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git cli",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present git cli --json"
+        ],
+        "next_commands": [
+          "present git --help"
+        ]
       },
       {
         "name": "undo",
@@ -150,13 +254,39 @@
             "type": "boolean",
             "label": "List snapshots"
           }
+        ],
+        "when_to_use": "Restore refs, index and files from the snapshot taken before a destructive git command; --list shows snapshots.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git undo",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present git undo --json"
+        ],
+        "next_commands": [
+          "present git --help"
         ]
       },
       {
         "name": "fleet",
         "description": "Repository state and every linked worktree across registered repositories; --all-nodes for the mesh",
         "effect": "read",
-        "timeout_ms": 600000
+        "timeout_ms": 600000,
+        "when_to_use": "Repository state and every linked worktree across registered repositories; --all-nodes for the mesh.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git fleet",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present git fleet --json"
+        ],
+        "next_commands": [
+          "present git --help"
+        ]
       },
       {
         "name": "worktree-sweep",
@@ -182,6 +312,19 @@
             "type": "boolean",
             "label": "Send an operator notice for old work that needs review"
           }
+        ],
+        "when_to_use": "Preview or remove clean, merged, idle linked worktrees across registered repositories.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git worktree-sweep",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present git worktree-sweep --json"
+        ],
+        "next_commands": [
+          "present git --help"
         ]
       },
       {
@@ -197,6 +340,19 @@
             "type": "boolean",
             "label": "Every registered repository"
           }
+        ],
+        "when_to_use": "Branches with commits not in the default branch, worktrees with uncommitted changes and detached worktrees holding commits on no branch; --registered for every registered repository.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git unmerged",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present git unmerged --json"
+        ],
+        "next_commands": [
+          "present git --help"
         ]
       },
       {
@@ -211,6 +367,19 @@
             "required": true,
             "positional": true
           }
+        ],
+        "when_to_use": "Machines and checkouts that contain a commit.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git where",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present git where <commit> --json"
+        ],
+        "next_commands": [
+          "present git --help"
         ]
       },
       {
@@ -225,17 +394,56 @@
             "required": true,
             "positional": true
           }
+        ],
+        "when_to_use": "Blame one line plus the session, tracker item, decision and rules recorded when it was committed.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git why",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present git why <location> --json"
+        ],
+        "next_commands": [
+          "present git --help"
         ]
       },
       {
         "name": "group",
         "description": "Group a dirty tree into commits by the agent session that wrote each change; --apply commits the groups",
-        "effect": "write"
+        "effect": "write",
+        "when_to_use": "Group a dirty tree into commits by the agent session that wrote each change; --apply commits the groups.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git group",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present git group --json"
+        ],
+        "next_commands": [
+          "present git --help"
+        ]
       },
       {
         "name": "message",
         "description": "Draft a commit message from the staged diff, the active tracker and its action log",
-        "effect": "read"
+        "effect": "read",
+        "when_to_use": "Draft a commit message from the staged diff, the active tracker and its action log.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git message",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present git message --json"
+        ],
+        "next_commands": [
+          "present git --help"
+        ]
       },
       {
         "name": "bisect-agent",
@@ -257,12 +465,38 @@
             "required": true,
             "positional": true
           }
+        ],
+        "when_to_use": "Find the first bad commit with the repository's quality gate as the test.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git bisect-agent",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present git bisect-agent <good> <bad> --json"
+        ],
+        "next_commands": [
+          "present git --help"
         ]
       },
       {
         "name": "resolve",
         "description": "Propose a resolution for each conflicted file from both sides' recorded intent; --apply writes it",
-        "effect": "write"
+        "effect": "write",
+        "when_to_use": "Propose a resolution for each conflicted file from both sides' recorded intent; --apply writes it.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git resolve",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present git resolve --json"
+        ],
+        "next_commands": [
+          "present git --help"
+        ]
       },
       {
         "name": "handoff",
@@ -282,17 +516,56 @@
             "type": "string",
             "label": "Output file"
           }
+        ],
+        "when_to_use": "Pack a branch, its tracker and related memory into one SSSS bundle for another agent or machine.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git handoff",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present git handoff <branch> --json"
+        ],
+        "next_commands": [
+          "present git --help"
         ]
       },
       {
         "name": "worktree-list",
         "description": "Read registered worktrees for the current repository",
-        "effect": "read"
+        "effect": "read",
+        "when_to_use": "Read registered worktrees for the current repository.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git worktree-list",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present git worktree-list --json"
+        ],
+        "next_commands": [
+          "present git --help"
+        ]
       },
       {
         "name": "worktree-root",
         "description": "Print the configured worktree root for the current node",
-        "effect": "read"
+        "effect": "read",
+        "when_to_use": "Print the configured worktree root for the current node.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git worktree-root",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present git worktree-root --json"
+        ],
+        "next_commands": [
+          "present git --help"
+        ]
       },
       {
         "name": "worktree-claude-hook",
@@ -307,6 +580,19 @@
             "required": true,
             "positional": true
           }
+        ],
+        "when_to_use": "Handle Claude Code worktree lifecycle hooks from JSON on stdin.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git worktree-claude-hook",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present git worktree-claude-hook <action> --json"
+        ],
+        "next_commands": [
+          "present git --help"
         ]
       },
       {
@@ -321,6 +607,19 @@
             "type": "boolean",
             "label": "Move eligible worktrees"
           }
+        ],
+        "when_to_use": "Preview or move idle linked worktrees into the node worktree root.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git worktree-relocate",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present git worktree-relocate --json"
+        ],
+        "next_commands": [
+          "present git --help"
         ]
       },
       {
@@ -354,6 +653,19 @@
             "type": "string",
             "label": "Existing branch"
           }
+        ],
+        "when_to_use": "Create a named worktree under the node root and print its path.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git worktree-create",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present git worktree-create <name> --json"
+        ],
+        "next_commands": [
+          "present git --help"
         ]
       },
       {
@@ -380,17 +692,56 @@
             "type": "boolean",
             "label": "Remove only if clean, idle and landed"
           }
+        ],
+        "when_to_use": "Remove an owned linked worktree, with explicit force for dirty content.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git worktree-remove",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present git worktree-remove <path> --json"
+        ],
+        "next_commands": [
+          "present git --help"
         ]
       },
       {
         "name": "worktree",
         "description": "Compatibility form: worktree list, create or remove",
-        "effect": "destructive"
+        "effect": "destructive",
+        "when_to_use": "Compatibility form: worktree list, create or remove.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git worktree",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present git worktree --json"
+        ],
+        "next_commands": [
+          "present git --help"
+        ]
       },
       {
         "name": "identity",
         "description": "Show who commits here and which identities the history publishes; exits 1 on a missing or machine-derived identity (--json for machine output)",
-        "effect": "read"
+        "effect": "read",
+        "when_to_use": "Show who commits here and which identities the history publishes; exits 1 on a missing or machine-derived identity (--json for machine output).",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git identity",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present git identity --json"
+        ],
+        "next_commands": [
+          "present git --help"
+        ]
       },
       {
         "name": "unlock",
@@ -403,6 +754,19 @@
             "type": "boolean",
             "label": "Allow removing a lock younger than 5 seconds when unheld"
           }
+        ],
+        "when_to_use": "Remove a stale .git/index.lock after verifying no active process holds it.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for git unlock",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present git unlock --json"
+        ],
+        "next_commands": [
+          "present git --help"
         ]
       }
     ]
