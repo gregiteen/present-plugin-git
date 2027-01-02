@@ -1,3 +1,5 @@
+import { existsSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
 import { gitText, helpOnly, invocation, prospectiveCommit } from './_support.mjs';
 import { isPublicRepository } from './rules.mjs';
 
@@ -37,10 +39,49 @@ function isPinOnlyStagedCommit(ctx, changed) {
  * PROJECT_TRACKER). The same rule holds for every repository and every harness,
  * because this guard runs inside the git plugin that owns every commit.
  */
+const PROJECT_DOC_NAME_RE = /(?:^|[\/_])(?:PROJECT_)?(?:AUDIT|PRD|ARCHITECTURE|DEVELOPMENT_PLAN|DEV_PLAN|TRACKER)\.md$/i;
+
 export function isProjectDocPath(target) {
   const norm = String(target || '').replace(/\\/g, '/');
   if (!/(?:^|\/)docs\/projects\/(?:in-progress|planned|completed|archived)\/[^/]+\/[^/]+\.md$/i.test(norm)) return false;
-  return /(?:^|[\/_])(?:PROJECT_)?(?:AUDIT|PRD|ARCHITECTURE|DEVELOPMENT_PLAN|DEV_PLAN|TRACKER)\.md$/i.test(norm);
+  return PROJECT_DOC_NAME_RE.test(norm);
+}
+
+export function isActiveTrackedProjectDocPath(target) {
+  const norm = String(target || '').replace(/\\/g, '/');
+  if (!/(?:^|\/)docs\/projects\/(?:in-progress|planned)\/[^/]+\/[^/]+\.md$/i.test(norm)) return false;
+  return PROJECT_DOC_NAME_RE.test(norm);
+}
+
+function inspectVaultProjectDocs(ctx) {
+  let root = ctx?.cwd || '';
+  try { root = gitText(ctx, ['rev-parse', '--show-toplevel']).trim() || root; } catch {}
+  if (!root) return { present: false, updatedSinceHead: false };
+  const base = path.join(root, '.agent', 'skills', 'total-recall', 'project-docs');
+  if (!existsSync(base)) return { present: false, updatedSinceHead: false };
+  const docs = [];
+  for (const state of ['in-progress', 'planned']) {
+    const stateDir = path.join(base, state);
+    if (!existsSync(stateDir)) continue;
+    let projects = [];
+    try { projects = readdirSync(stateDir, { withFileTypes: true }).filter(d => d.isDirectory()); } catch { continue; }
+    for (const proj of projects) {
+      const projDir = path.join(stateDir, proj.name);
+      let files = [];
+      try { files = readdirSync(projDir, { withFileTypes: true }).filter(f => f.isFile() && PROJECT_DOC_NAME_RE.test(f.name)); } catch { continue; }
+      for (const f of files) docs.push(path.join(projDir, f.name));
+    }
+  }
+  if (!docs.length) return { present: false, updatedSinceHead: false };
+  let headCommitMs = 0;
+  try {
+    const sec = Number(gitText(ctx, ['show', '-s', '--format=%ct', 'HEAD']).trim());
+    if (Number.isFinite(sec) && sec > 0) headCommitMs = sec * 1000;
+  } catch {}
+  const updatedSinceHead = docs.some(p => {
+    try { return statSync(p).mtimeMs >= headCommitMs; } catch { return false; }
+  });
+  return { present: true, updatedSinceHead };
 }
 
 function normalizeRelPath(target) {
@@ -198,15 +239,19 @@ export async function checkDocs(args, ctx) {
         gitText(call.ctx, ['ls-tree', '-r', '--name-only', 'HEAD', '--', 'docs/projects']).split('\n').filter(Boolean)
       )];
     } catch { /* no HEAD yet or no docs tree; fall back to the changed set only */ }
-    const hasSuite = changed.some(isProjectDocPath) || docSuite.some(isProjectDocPath);
-    if (!hasSuite) return;
-    const touchesProjectDoc = changed.some(isProjectDocPath);
+    const vaultDocs = inspectVaultProjectDocs(call.ctx);
+    const hasTrackedActiveSuite = changed.some(isProjectDocPath) || docSuite.some(isActiveTrackedProjectDocPath);
+    if (!vaultDocs.present && !hasTrackedActiveSuite) return;
+    const touchesProjectDoc = changed.some(isProjectDocPath) || (vaultDocs.present && vaultDocs.updatedSinceHead);
     const codeChanges = changed.filter(file => !isProjectDocPath(file));
     if (touchesProjectDoc || !codeChanges.length) return;
     // Public repositories cannot commit internal docs/projects/ records (enforced by rules.mjs).
-    if (await isPublicRepository(call.ctx)) return;
+    if (!vaultDocs.present && await isPublicRepository(call.ctx)) return;
+    const whereHint = vaultDocs.present
+      ? '.agent/skills/total-recall/project-docs/<state>/<PROJECT>/ (via present project-manager doc or log)'
+      : 'docs/projects/<state>/<PROJECT>/';
     return {
-      refuse: `Project documents were not updated: this commit changes code (${codeChanges.slice(0, 5).join(', ')}${codeChanges.length > 5 ? `, and ${codeChanges.length - 5} more` : ''}) but no Project Manager document under docs/projects/<state>/<PROJECT>/ (AUDIT, PRD, ARCHITECTURE, DEVELOPMENT_PLAN, PROJECT_TRACKER). Update the owning project's documents, then commit again.`,
+      refuse: `Project documents were not updated: this commit changes code (${codeChanges.slice(0, 5).join(', ')}${codeChanges.length > 5 ? `, and ${codeChanges.length - 5} more` : ''}) but no Project Manager document under ${whereHint} (AUDIT, PRD, ARCHITECTURE, DEVELOPMENT_PLAN, PROJECT_TRACKER). Update the owning project's documents, then commit again.`,
     };
   } catch (error) {
     return { refuse: `Documentation guard could not complete: ${error.message}` };

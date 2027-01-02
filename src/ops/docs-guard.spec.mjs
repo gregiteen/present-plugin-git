@@ -99,6 +99,34 @@ describe('documentation guard', () => {
     expect(await checkDocs(['commit', '-h'], f.ctx)).toBeUndefined();
   });
 
+  it('supports vault-backed .agent/skills/total-recall/project-docs/ suites without mutating archived tracked docs', async () => {
+    const v = fixture();
+    try {
+      const { utimesSync } = await import('node:fs');
+      mkdirSync(path.join(v.cwd, 'docs', 'projects', 'archived', 'OLD'), { recursive: true });
+      mkdirSync(path.join(v.cwd, '.agent', 'skills', 'total-recall', 'project-docs', 'in-progress', 'APP'), { recursive: true });
+      mkdirSync(path.join(v.cwd, 'src'), { recursive: true });
+      v.write('.gitignore', '.agent/\n');
+      v.write('docs/projects/archived/OLD/OLD_PROJECT_TRACKER.md', '# Archived\n');
+      const vaultTracker = path.join(v.cwd, '.agent', 'skills', 'total-recall', 'project-docs', 'in-progress', 'APP', 'APP_PROJECT_TRACKER.md');
+      v.write('.agent/skills/total-recall/project-docs/in-progress/APP/APP_PROJECT_TRACKER.md', '# Active\n');
+      v.g('add', '.');
+      v.commit();
+
+      const oldTime = new Date(Date.now() - 120_000);
+      utimesSync(vaultTracker, oldTime, oldTime);
+      v.write('src/app.mjs', 'export const x = 2;\n');
+      v.g('add', 'src');
+      expect((await checkDocs(['commit', '-m', 'feat: code without vault doc update'], v.ctx))?.refuse).toContain('Project documents were not updated');
+
+      const freshTime = new Date(Date.now() + 2_000);
+      utimesSync(vaultTracker, freshTime, freshTime);
+      expect(await checkDocs(['commit', '-m', 'feat: code with vault doc update'], v.ctx)).toBeUndefined();
+    } finally {
+      v.cleanup();
+    }
+  });
+
   describe('plugin skill and Home UI co-update guard', () => {
     function initPluginRepo({ brick = false } = {}) {
       mkdirSync(path.join(f.cwd, 'skills', 'demo'), { recursive: true });
